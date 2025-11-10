@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroNudge - Your Wellness Ally</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #d9afd9, #97d9e1);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: #333;
+    }
+
+    h1 {
+      font-size: 2em;
+      margin-bottom: 10px;
+      color: #3b3b98;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 350px;
+      margin-top: 20px;
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+    }
+
+    button {
+      background-color: #3b3b98;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #575fcf;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 1.2em;
+      font-weight: bold;
+    }
+
+    .suggestion {
+      margin-top: 10px;
+      color: #2c2c54;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧠 NeuroNudge: Your Wellness Ally</h1>
+  <p>Enter sample emotion scores to test AI prediction</p>
+
+  <div class="card">
+    <input type="number" id="happy" placeholder="Happy score (0-10)">
+    <input type="number" id="sad" placeholder="Sad score (0-10)">
+    <input type="number" id="angry" placeholder="Angry score (0-10)">
+    <input type="number" id="neutral" placeholder="Neutral score (0-10)">
+    <br>
+    <button onclick="predictEmotion()">Detect Emotion</button>
+
+    <div class="result" id="result"></div>
+    <div class="suggestion" id="suggestion"></div>
+  </div>
+  <canvas id="emotionChart" width="400" height="200" style="margin-top: 30px; background: white; border-radius: 15px; padding: 10px;"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+let emotionData = [];
+let emotionLabels = [];
+let chart;
+
+// Detect Emotion Function
+async function predictEmotion() { 
+  const happy = document.getElementById("happy").value;
+  const sad = document.getElementById("sad").value;
+  const angry = document.getElementById("angry").value;
+  const neutral = document.getElementById("neutral").value;
+
+  const response = await fetch("http://127.0.0.1:5000/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      happy_score: parseFloat(happy),
+      sad_score: parseFloat(sad),
+      angry_score: parseFloat(angry),
+      neutral_score: parseFloat(neutral)
+    })
+  });
+
+  const data = await response.json();
+
+  // Show result
+  document.getElementById("result").innerHTML = `
+    <h3>Detected Emotion: <span style="color: teal;">${data.emotion}</span></h3>
+    <h4>🌿 Wellness Recommendations:</h4>
+    <ul style="text-align:left; margin-left:40px;">
+      ${data.recommendations.map(item => `<li>${item}</li>`).join('')}
+    </ul>
+  `;
+
+  // Add to chart data
+  emotionLabels.push(new Date().toLocaleTimeString());
+  emotionData.push(data.emotion);
+
+  updateChart();
+}
+
+// Initialize and Update Chart
+function updateChart() {
+  const emotionCount = { happy: 0, sad: 0, angry: 0, neutral: 0 };
+  emotionData.forEach(e => emotionCount[e]++);
+
+  const ctx = document.getElementById('emotionChart').getContext('2d');
+
+  if (!chart) {
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(emotionCount),
+        datasets: [{
+          label: 'Emotion Frequency',
+          data: Object.values(emotionCount),
+          backgroundColor: ['#ffdd59', '#34ace0', '#ff5252', '#d2dae2'],
+          borderWidth: 1
+        }]
+      },
+      options: {
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  } else {
+    chart.data.datasets[0].data = Object.values(emotionCount);
+    chart.update();
+  }
+}
+</script>
+
+</body>
+</html>

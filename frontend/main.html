@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroNudge Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #d9afd9, #97d9e1);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      color: #333;
+    }
+
+    header {
+      width: 100%;
+      background: #3b3b98;
+      color: white;
+      padding: 15px;
+      font-size: 1.5em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header button {
+      background: white;
+      color: #3b3b98;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 15px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 350px;
+      margin-top: 30px;
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+    }
+
+    button {
+      background-color: #3b3b98;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #575fcf;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 1.2em;
+      font-weight: bold;
+    }
+
+    .suggestion {
+      margin-top: 10px;
+      color: #2c2c54;
+      font-style: italic;
+    }
+
+    canvas {
+      margin-top: 30px;
+      background: white;
+      border-radius: 15px;
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>🧠 NeuroNudge Dashboard</div>
+    <button onclick="logout()">Logout</button>
+  </header>
+
+  <p>Enter sample emotion scores to test AI prediction</p>
+
+  <div class="card">
+    <input type="number" id="happy" placeholder="Happy score (0-10)">
+    <input type="number" id="sad" placeholder="Sad score (0-10)">
+    <input type="number" id="angry" placeholder="Angry score (0-10)">
+    <input type="number" id="neutral" placeholder="Neutral score (0-10)">
+    <br>
+    <button onclick="predictEmotion()">Detect Emotion</button>
+
+    <div class="result" id="result"></div>
+    <div class="suggestion" id="suggestion"></div>
+  </div>
+
+  <canvas id="emotionChart" width="400" height="200"></canvas>
+
+  <script>
+    let emotionHistory = [];
+
+    async function predictEmotion() { 
+      const happy = document.getElementById("happy").value;
+      const sad = document.getElementById("sad").value;
+      const angry = document.getElementById("angry").value;
+      const neutral = document.getElementById("neutral").value;
+
+      const response = await fetch("http://127.0.0.1:5000/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          happy_score: parseFloat(happy),
+          sad_score: parseFloat(sad),
+          angry_score: parseFloat(angry),
+          neutral_score: parseFloat(neutral)
+        })
+      });
+
+      const data = await response.json();
+
+      // Show detected emotion
+      document.getElementById("result").innerHTML = `
+        <h3>Detected Emotion: <span style="color: teal;">${data.emotion}</span></h3>
+        <h4>🌿 Wellness Recommendations:</h4>
+        <ul style="text-align:left; margin-left:40px;">
+          ${data.recommendations.map(item => `<li>${item}</li>`).join('')}
+        </ul>
+      `;
+
+      // Update trend chart
+      emotionHistory.push(data.emotion);
+      updateChart();
+    }
+
+    function updateChart() {
+      const ctx = document.getElementById("emotionChart").getContext("2d");
+      const emotionCounts = emotionHistory.reduce((acc, e) => {
+        acc[e] = (acc[e] || 0) + 1;
+        return acc;
+      }, {});
+
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: Object.keys(emotionCounts),
+          datasets: [{
+            label: "Emotion Trend",
+            data: Object.values(emotionCounts),
+            backgroundColor: ["#ff9f43", "#ff6b6b", "#1dd1a1", "#54a0ff", "#5f27cd"]
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function logout() {
+      alert("Logged out successfully!");
+      window.location.href = "login.html";
+    }
+  </script>
+</body>
+</html>
